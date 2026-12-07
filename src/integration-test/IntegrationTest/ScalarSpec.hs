@@ -156,7 +156,10 @@ spec = do
         result `shouldBe` Right 123.456
 
       it "roundtrips a range" $ \env -> do
-        let val = PostgresqlTypes.Range.normalizeBounded (Just 1) (Just 10) :: PostgresqlTypes.Range Scientific
+        let val =
+              fmap PostgresqlTypes.Numeric.normalizeToScientific
+                (numericRangeFromScientific 1 10) ::
+                PostgresqlTypes.Range Scientific
         result <- Pool.withResource env.pool $ \conn ->
           scalarRoundtrip
             conn
@@ -168,10 +171,10 @@ spec = do
 
       it "roundtrips a multirange" $ \env -> do
         let val =
-              PostgresqlTypes.Multirange.normalizeFromRangeList
-                [ PostgresqlTypes.Range.normalizeBounded (Just 1) (Just 10),
-                  PostgresqlTypes.Range.normalizeBounded (Just 20) (Just 30)
-                ] ::
+              fmap PostgresqlTypes.Numeric.normalizeToScientific
+                ( PostgresqlTypes.Multirange.normalizeFromRangeList
+                    [numericRangeFromScientific 1 10, numericRangeFromScientific 20 30]
+                ) ::
                 PostgresqlTypes.Multirange Scientific
         result <- Pool.withResource env.pool $ \conn ->
           scalarRoundtrip
@@ -279,3 +282,17 @@ expectFailingInput expected = \case
 -- because the bounds under test are well inside the numeric limits.
 asNumeric :: (Functor f) => f Scientific -> f (PostgresqlTypes.Numeric 0 0)
 asNumeric = fmap PostgresqlTypes.Numeric.normalizeFromScientific
+
+-- | An inclusive @numrange@ over unconstrained @numeric@.
+--
+-- 'PostgresqlTypes.Range.normalize' requires an 'PostgresqlTypes.Algebra.IsRangeElement' instance,
+-- which 'Scientific' deliberately lacks, so the range gets built over 'PostgresqlTypes.Numeric'
+-- and lifted to 'Scientific' with 'fmap' - the same treatment the 'PostgresqlCodecs.IsScalar'
+-- convenience instances apply.
+numericRangeFromScientific :: Scientific -> Scientific -> PostgresqlTypes.Range (PostgresqlTypes.Numeric 0 0)
+numericRangeFromScientific lo hi =
+  PostgresqlTypes.Range.normalize
+    (Just (PostgresqlTypes.Numeric.normalizeFromScientific lo))
+    True
+    (Just (PostgresqlTypes.Numeric.normalizeFromScientific hi))
+    True
