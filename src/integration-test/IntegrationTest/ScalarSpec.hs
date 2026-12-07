@@ -157,7 +157,8 @@ spec = do
 
       it "roundtrips a range" $ \env -> do
         let val =
-              fmap PostgresqlTypes.Numeric.normalizeToScientific
+              fmap
+                PostgresqlTypes.Numeric.normalizeToScientific
                 (numericRangeFromScientific 1 10) ::
                 PostgresqlTypes.Range Scientific
         result <- Pool.withResource env.pool $ \conn ->
@@ -171,7 +172,8 @@ spec = do
 
       it "roundtrips a multirange" $ \env -> do
         let val =
-              fmap PostgresqlTypes.Numeric.normalizeToScientific
+              fmap
+                PostgresqlTypes.Numeric.normalizeToScientific
                 ( PostgresqlTypes.Multirange.normalizeFromRangeList
                     [numericRangeFromScientific 1 10, numericRangeFromScientific 20 30]
                 ) ::
